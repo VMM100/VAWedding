@@ -158,6 +158,9 @@ a { color: inherit; text-decoration: none; }
   line-height: 1.35;
 }
 .hero-content .invite { color: var(--gold-text); max-width: 90%; }
+/* "You are invited / to the wedding of": always two lines, shrinking a little on narrow phones so it never breaks into more */
+.hero-content .invite { max-width: none; width: 40cqw; font-size: min(max(12px, 1.25cqh), 2.6cqw); letter-spacing: 0.03em; }
+.hero-content .invite span { display: block; white-space: nowrap; }
 .hero-content .tagline { max-width: 90%; }
 /* on very short screens there isn't room for everything at a readable size */
 /* on very short screens there isn't room for everything at a readable size */

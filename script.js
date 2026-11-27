@@ -24,8 +24,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var archEl = document.querySelector('.archway-frame');
   var cueEl = document.querySelector('.hero-pin .scroll-cue');
 
+  var heroBusy = false; // true while the tap-to-open animation runs
   function updateHeroZoom() {
-    if (!wrapper) return;
+    if (!wrapper || heroBusy) return;
     var rect = wrapper.getBoundingClientRect();
     var scrollableDistance = wrapper.offsetHeight - window.innerHeight;
     var progress = scrollableDistance > 0 ? -rect.top / scrollableDistance : 0;
@@ -278,4 +279,164 @@ document.addEventListener('DOMContentLoaded', function () {
   }, { threshold: 0.6 });
   document.querySelectorAll('.event-window').forEach(function (w) { peekIO.observe(w); });
 
+
+  /* ---------- Falling petals (the bougainvillea on the window and arch) ---------- */
+  var petalCanvas = document.getElementById('petals');
+  var noMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var petals = null;
+  if (petalCanvas && petalCanvas.getContext && !noMotion) {
+    petals = (function (cv) {
+      var ctx = cv.getContext('2d');
+      var W = 0, H = 0, dpr = 1, list = [], ambient = 6, last = 0, running = false;
+      // colours sampled from the flowers in the artwork, deep crimson to blush
+      var COLS = ['#7f1c20', '#812f3d', '#9b2a3e', '#ae2f43', '#c55b61', '#d98a90', '#e9aeb3'];
+      function size() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function rnd(a, b) { return a + Math.random() * (b - a); }
+      function make(x, y, vx, vy) {
+        var s = rnd(9, 17) * (W < 600 ? 0.85 : 1);
+        return { x: x, y: y, vx: vx, vy: vy, s: s, r: rnd(0, 6.28), vr: rnd(-0.04, 0.04),
+          flip: rnd(0, 6.28), vflip: rnd(0.03, 0.08), sway: rnd(0.4, 1.1), ph: rnd(0, 6.28),
+          fall: rnd(0.55, 1.15), col: COLS[(Math.random() * COLS.length) | 0], leaf: Math.random() < 0.08, a: 1 };
+      }
+      function drop() { list.push(make(rnd(-20, W + 20), rnd(-60, -20), 0, 0)); }
+      // a burst from given points (in px), thrown up and out, then left to drift down
+      function burst(points, n) {
+        for (var i = 0; i < n; i++) {
+          var p = points[i % points.length];
+          var ang = rnd(-Math.PI * 0.95, -Math.PI * 0.05), sp = rnd(2.5, 8.5);
+          list.push(make(p[0] + rnd(-25, 25), p[1] + rnd(-25, 25), Math.cos(ang) * sp, Math.sin(ang) * sp));
+        }
+        start();
+      }
+      function shape(p) {
+        var s = p.s;
+        ctx.beginPath();
+        if (p.leaf) {
+          ctx.moveTo(0, s * 0.55);
+          ctx.quadraticCurveTo(s * 0.42, 0, 0, -s * 0.6);
+          ctx.quadraticCurveTo(-s * 0.42, 0, 0, s * 0.55);
+        } else {
+          // papery bougainvillea bract: broad, heart-shaped, with a fine tip
+          ctx.moveTo(0, s * 0.5);
+          ctx.bezierCurveTo(s * 0.62, s * 0.32, s * 0.52, -s * 0.34, 0, -s * 0.52);
+          ctx.bezierCurveTo(-s * 0.52, -s * 0.34, -s * 0.62, s * 0.32, 0, s * 0.5);
+        }
+      }
+      function draw(p) {
+        var tilt = Math.cos(p.flip); // turning over in the air
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.r);
+        ctx.scale(Math.max(0.12, Math.abs(tilt)), 1);
+        ctx.globalAlpha = p.a * (tilt < 0 ? 0.82 : 0.95);
+        shape(p);
+        ctx.fillStyle = p.leaf ? '#6f7a4c' : p.col;
+        ctx.fill();
+        // a soft vein down the middle
+        ctx.globalAlpha *= 0.35;
+        ctx.beginPath(); ctx.moveTo(0, p.s * 0.42); ctx.lineTo(0, -p.s * 0.4);
+        ctx.strokeStyle = p.leaf ? '#4b5532' : '#5a0c18'; ctx.lineWidth = 0.7; ctx.stroke();
+        ctx.restore();
+      }
+      function frame(ts) {
+        if (!running) return;
+        var dt = last ? Math.min((ts - last) / 16.7, 3) : 1; last = ts;
+        ctx.clearRect(0, 0, W, H);
+        var settled = 0;
+        for (var i = list.length - 1; i >= 0; i--) {
+          var p = list[i];
+          p.ph += 0.02 * dt;
+          p.vx *= Math.pow(0.97, dt);
+          p.vy += (p.fall - p.vy) * 0.03 * dt; // drag towards a gentle falling speed
+          p.x += (p.vx + Math.sin(p.ph) * p.sway) * dt;
+          p.y += p.vy * dt;
+          p.r += p.vr * dt; p.flip += p.vflip * dt;
+          if (p.y > H + 30 || p.x < -60 || p.x > W + 60) { list.splice(i, 1); continue; }
+          if (Math.abs(p.vx) < 0.6) settled++;
+          draw(p);
+        }
+        // keep a few drifting down while the top of the invitation is in view
+        if (settled < ambient && Math.random() < 0.025 * dt) drop();
+        if (!list.length && !ambient) { running = false; ctx.clearRect(0, 0, W, H); return; }
+        requestAnimationFrame(frame);
+      }
+      function start() { if (!running && !document.hidden) { running = true; last = 0; requestAnimationFrame(frame); } }
+      size();
+      window.addEventListener('resize', size);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) running = false; else start(); });
+      for (var k = 0; k < 3; k++) list.push(make(rnd(0, W), rnd(-40, H * 0.6), 0, 0));
+      start();
+      return { burst: burst, setAmbient: function (n) { ambient = n; if (n) start(); } };
+    })(petalCanvas);
+  }
+
+  /* only drift petals around the opening of the invitation, not over the event details */
+  var noteEl = document.querySelector('.note');
+  if (petals && noteEl) {
+    var amb = function () {
+      var r = noteEl.getBoundingClientRect();
+      petals.setAmbient(r.bottom > 0 ? 6 : 0);
+    };
+    window.addEventListener('scroll', amb, { passive: true });
+    amb();
+  }
+
+  /* ---------- Tap the window to open: fly through it to Shreenathji's arch ---------- */
+  var openBtn = document.getElementById('heroOpen');
+  var heroPin = document.querySelector('.hero-pin');
+  var crownEl = document.querySelector('.pp-crown');
+  function crownScrollTop() {
+    var r = crownEl.getBoundingClientRect();
+    var top = r.top + window.pageYOffset;
+    // centre the arch on screen when it fits, otherwise start at its top
+    return Math.max(0, top - Math.max(0, (window.innerHeight - r.height) / 2) * 0.6);
+  }
+  function jumpTo(y) {
+    try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
+  }
+  if (openBtn && archEl && crownEl) {
+    openBtn.addEventListener('click', function () {
+      if (heroBusy) return;
+      if (noMotion || !archEl.animate) { jumpTo(crownScrollTop()); return; }
+      heroBusy = true;
+      heroPin.classList.add('is-open');
+      // petals burst from the two flower clusters on the window and from its opening
+      var ar = document.querySelector('.hero-arch').getBoundingClientRect();
+      var at = function (fx, fy) { return [ar.left + ar.width * fx, ar.top + ar.height * fy]; };
+      if (petals) petals.burst([at(0.25, 0.24), at(0.14, 0.4), at(0.7, 0.74), at(0.5, 0.5)], W_BURST());
+      if (cueEl) cueEl.style.opacity = '0';
+      archEl.style.transformOrigin = '50% 54%';
+      var fly = archEl.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(1.35)', opacity: 1, offset: 0.35 },
+        { transform: 'scale(3.2)', opacity: 0 }
+      ], { duration: 1300, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' });
+      fly.onfinish = function () {
+        jumpTo(crownScrollTop());
+        fly.cancel();
+        archEl.style.transformOrigin = '';
+        heroBusy = false;
+        updateHeroZoom();
+        if (crownEl.animate) {
+          crownEl.animate([
+            { opacity: 0, transform: 'scale(1.06)' },
+            { opacity: 1, transform: 'scale(1)' }
+          ], { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+        }
+      };
+    });
+    // once scrolled back to the very top, the window can be tapped again
+    window.addEventListener('scroll', function () {
+      if (!heroBusy && window.pageYOffset < 4) {
+        heroPin.classList.remove('is-open');
+        if (cueEl) cueEl.style.opacity = '';
+      }
+    }, { passive: true });
+  }
+  function W_BURST() { return window.innerWidth < 600 ? 55 : 80; }
 });

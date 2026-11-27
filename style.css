@@ -720,3 +720,29 @@ html:has(.event-dialog[open]) { overflow: hidden; }
 /* parents' names in normal capitalisation (Cinzel has no lowercase), with 'daughter of' / 'son of' in italic */
 .note .couple-parents { font-family: 'Cormorant Garamond', serif; font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0.01em; font-size: min(17px, 4.25cqw); line-height: 1.35; }
 .note .couple-parents .rel { font-size: 1em; font-weight: 500; }
+
+/* Tap-to-open: the whole hero is one big button; the cue just labels it */
+.hero-open {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-open:focus-visible { outline: 2px solid var(--maroon); outline-offset: -8px; }
+.scroll-cue { pointer-events: none; }
+.hero-pin.is-open .hero-open { display: none; }
+
+/* Falling bougainvillea petals, drawn on one canvas above everything, never catching taps */
+.petals {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 50;
+  pointer-events: none;
+}

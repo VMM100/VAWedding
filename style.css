@@ -87,7 +87,8 @@ a { color: inherit; text-decoration: none; }
 /* Hero scroll-zoom */
 .hero-pin-wrapper {
   position: relative;
-  height: 160vh;
+  height: 100vh;
+  height: 100svh;
 }
 .hero-pin {
   position: sticky;
@@ -197,8 +198,9 @@ a { color: inherit; text-decoration: none; }
   position: relative;
   z-index: 2;
   width: min(100%, 760px);
-  /* rises over the end of the hero instead of after it, so there's no blank screen */
-  margin: -50vh auto 0;
+  /* the inside page: starts at the very top, Shreenathji's arch first */
+  margin: 0 auto;
+  padding-top: env(safe-area-inset-top);
   container-type: inline-size;
 }
 .pp-img { display: block; width: 100%; height: auto; }
@@ -735,7 +737,6 @@ html:has(.event-dialog[open]) { overflow: hidden; }
 }
 .hero-open:focus-visible { outline: 2px solid var(--maroon); outline-offset: -8px; }
 .scroll-cue { pointer-events: none; }
-.hero-pin.is-open .hero-open { display: none; }
 
 /* Falling bougainvillea petals, drawn on one canvas above everything, never catching taps */
 .petals {
@@ -746,3 +747,33 @@ html:has(.event-dialog[open]) { overflow: hidden; }
   z-index: 50;
   pointer-events: none;
 }
+
+/* The cover (window) and the inside page are shown one at a time */
+body:not(.is-inside) .palace-page,
+body:not(.is-inside) .progress-bar { display: none; }
+body.is-inside .hero-pin-wrapper { display: none; }
+
+.back-to-cover {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px 8px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(247, 240, 225, 0.92);
+  color: var(--maroon);
+  font: 600 13px/1 'Cinzel', serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(90, 40, 20, 0.15);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+body.is-inside .back-to-cover { display: inline-flex; }
+.back-to-cover:hover { background: var(--maroon); color: var(--paper); }
+.back-to-cover:focus-visible { outline: 2px solid var(--maroon); outline-offset: 3px; }

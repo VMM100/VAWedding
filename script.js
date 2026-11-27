@@ -380,63 +380,93 @@ document.addEventListener('DOMContentLoaded', function () {
   if (petals && noteEl) {
     var amb = function () {
       var r = noteEl.getBoundingClientRect();
-      petals.setAmbient(r.bottom > 0 ? 6 : 0);
+      petals.setAmbient(!document.body.classList.contains('is-inside') || r.bottom > 0 ? 6 : 0);
     };
     window.addEventListener('scroll', amb, { passive: true });
     amb();
   }
 
-  /* ---------- Tap the window to open: fly through it to Shreenathji's arch ---------- */
+  /* ---------- Cover and inside page ----------
+     The window is the cover. Tapping it bursts petals, flies through the window and
+     opens the inside page (Shreenathji's arch at the very top). The back button, or the
+     phone's back gesture, returns to the cover. */
   var openBtn = document.getElementById('heroOpen');
-  var heroPin = document.querySelector('.hero-pin');
+  var backBtn = document.getElementById('backToCover');
   var crownEl = document.querySelector('.pp-crown');
-  function crownScrollTop() {
-    var r = crownEl.getBoundingClientRect();
-    var top = r.top + window.pageYOffset;
-    // centre the arch on screen when it fits, otherwise start at its top
-    return Math.max(0, top - Math.max(0, (window.innerHeight - r.height) / 2) * 0.6);
+  var body = document.body;
+  var inside = false;
+  function toTop() { try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); } }
+  function showInside() {
+    inside = true;
+    body.classList.add('is-inside');
+    toTop();
+    if (window.AOS) { AOS.refresh(); }
+    if (petals) petals.setAmbient(6);
   }
-  function jumpTo(y) {
-    try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
+  function showCover() {
+    inside = false;
+    body.classList.remove('is-inside');
+    toTop();
+    if (petals) petals.setAmbient(6);
   }
-  if (openBtn && archEl && crownEl) {
-    openBtn.addEventListener('click', function () {
-      if (heroBusy) return;
-      if (noMotion || !archEl.animate) { jumpTo(crownScrollTop()); return; }
-      heroBusy = true;
-      heroPin.classList.add('is-open');
-      // petals burst from the two flower clusters on the window and from its opening
-      var ar = document.querySelector('.hero-arch').getBoundingClientRect();
-      var at = function (fx, fy) { return [ar.left + ar.width * fx, ar.top + ar.height * fy]; };
-      if (petals) petals.burst([at(0.25, 0.24), at(0.14, 0.4), at(0.7, 0.74), at(0.5, 0.5)], W_BURST());
-      if (cueEl) cueEl.style.opacity = '0';
-      archEl.style.transformOrigin = '50% 54%';
-      var fly = archEl.animate([
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(1.35)', opacity: 1, offset: 0.35 },
-        { transform: 'scale(3.2)', opacity: 0 }
-      ], { duration: 1300, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' });
-      fly.onfinish = function () {
-        jumpTo(crownScrollTop());
-        fly.cancel();
-        archEl.style.transformOrigin = '';
-        heroBusy = false;
-        updateHeroZoom();
-        if (crownEl.animate) {
-          crownEl.animate([
-            { opacity: 0, transform: 'scale(1.06)' },
-            { opacity: 1, transform: 'scale(1)' }
-          ], { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-        }
-      };
-    });
-    // once scrolled back to the very top, the window can be tapped again
-    window.addEventListener('scroll', function () {
-      if (!heroBusy && window.pageYOffset < 4) {
-        heroPin.classList.remove('is-open');
-        if (cueEl) cueEl.style.opacity = '';
+  function openInvite(fromHistory) {
+    if (heroBusy || inside) return;
+    if (!fromHistory && window.history && history.pushState) { history.pushState({ invite: 1 }, '', '#invite'); }
+    if (noMotion || !archEl.animate) { showInside(); return; }
+    heroBusy = true;
+    var ar = document.querySelector('.hero-arch').getBoundingClientRect();
+    var at = function (fx, fy) { return [ar.left + ar.width * fx, ar.top + ar.height * fy]; };
+    if (petals) petals.burst([at(0.25, 0.24), at(0.14, 0.4), at(0.7, 0.74), at(0.5, 0.5)], W_BURST());
+    if (cueEl) cueEl.style.opacity = '0';
+    archEl.style.transformOrigin = '50% 54%';
+    var fly = archEl.animate([
+      { transform: 'scale(1)', opacity: 1 },
+      { transform: 'scale(1.35)', opacity: 1, offset: 0.35 },
+      { transform: 'scale(3.2)', opacity: 0 }
+    ], { duration: 1300, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' });
+    fly.onfinish = function () {
+      showInside();
+      fly.cancel();
+      archEl.style.transformOrigin = '';
+      if (cueEl) cueEl.style.opacity = '';
+      heroBusy = false;
+      var page = document.querySelector('.palace-page');
+      if (page.animate) {
+        page.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }],
+          { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
       }
-    }, { passive: true });
+    };
+  }
+  function closeInvite() {
+    if (heroBusy || !inside) return;
+    var page = document.querySelector('.palace-page');
+    if (noMotion || !archEl.animate) { showCover(); return; }
+    heroBusy = true;
+    var fade = page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+    fade.onfinish = function () {
+      showCover();
+      fade.cancel();
+      archEl.style.transformOrigin = '50% 54%';
+      // the window comes back towards you, the reverse of opening it
+      var back = archEl.animate([
+        { transform: 'scale(2.4)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 1 }
+      ], { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+      back.onfinish = function () { archEl.style.transformOrigin = ''; heroBusy = false; };
+    };
+  }
+  if (openBtn && archEl) {
+    openBtn.addEventListener('click', function () { openInvite(false); });
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        if (history.state && history.state.invite) { history.back(); } else { closeInvite(); }
+      });
+    }
+    window.addEventListener('popstate', function () {
+      if (location.hash === '#invite') { openInvite(true); } else { closeInvite(); }
+    });
+    // a link or reload straight to #invite opens the inside page without the animation
+    if (location.hash === '#invite') { showInside(); }
   }
   function W_BURST() { return window.innerWidth < 600 ? 55 : 80; }
 });

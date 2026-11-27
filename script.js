@@ -288,8 +288,13 @@ document.addEventListener('DOMContentLoaded', function () {
     petals = (function (cv) {
       var ctx = cv.getContext('2d');
       var W = 0, H = 0, dpr = 1, list = [], ambient = 6, last = 0, running = false;
-      // colours sampled from the flowers in the artwork, deep crimson to blush
-      var COLS = ['#7f1c20', '#812f3d', '#9b2a3e', '#ae2f43', '#c55b61', '#d98a90', '#e9aeb3'];
+      // colours sampled from the flowers in the artwork: [base, tip] of each petal, deep crimson to blush
+      var PAL = [['#5e0d1a', '#9b2636'], ['#6e1220', '#a8303f'], ['#7f1c2c', '#c04a5a'], ['#8f2438', '#c85a68'],
+                 ['#9b2a3e', '#d26a77'], ['#b9505c', '#e9a3a9'], ['#cf7a82', '#f4cfcd']];
+      // the kinds of things that fall, as on the window: loose petals, whole blooms, buds, leaves
+      var KINDS = [['petal', 46], ['curl', 12], ['bloom', 14], ['bud', 14], ['leaf', 10], ['halfbud', 4]];
+      var KTOT = 0; for (var q = 0; q < KINDS.length; q++) KTOT += KINDS[q][1];
+      function pickKind() { var r = Math.random() * KTOT; for (var i = 0; i < KINDS.length; i++) { r -= KINDS[i][1]; if (r < 0) return KINDS[i][0]; } return 'petal'; }
       function size() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         W = window.innerWidth; H = window.innerHeight;
@@ -298,10 +303,13 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       function rnd(a, b) { return a + Math.random() * (b - a); }
       function make(x, y, vx, vy) {
-        var s = rnd(9, 17) * (W < 600 ? 0.85 : 1);
-        return { x: x, y: y, vx: vx, vy: vy, s: s, r: rnd(0, 6.28), vr: rnd(-0.04, 0.04),
-          flip: rnd(0, 6.28), vflip: rnd(0.03, 0.08), sway: rnd(0.4, 1.1), ph: rnd(0, 6.28),
-          fall: rnd(0.55, 1.15), col: COLS[(Math.random() * COLS.length) | 0], leaf: Math.random() < 0.08, a: 1 };
+        var kind = pickKind(), k = W < 600 ? 0.85 : 1;
+        var s = (kind === 'bloom' ? rnd(18, 28) : kind === 'leaf' ? rnd(14, 22) : kind === 'bud' || kind === 'halfbud' ? rnd(10, 16) : rnd(9, 17)) * k;
+        // the lighter pinks show up as loose petals and the odd blush bloom, like the pale flowers on the sill
+        var pal = PAL[(Math.random() * (kind === 'bud' ? 4 : PAL.length)) | 0];
+        return { kind: kind, x: x, y: y, vx: vx, vy: vy, s: s, r: rnd(0, 6.28), vr: rnd(-0.04, 0.04) * (kind === 'bloom' ? 0.6 : 1),
+          flip: rnd(0, 6.28), vflip: rnd(0.03, 0.08) * (kind === 'bloom' ? 0.5 : 1), sway: rnd(0.4, 1.1), ph: rnd(0, 6.28),
+          fall: rnd(0.55, 1.15) * (kind === 'bloom' ? 0.8 : 1), pal: pal, n: Math.random() < 0.6 ? 5 : 6, a: 1 };
       }
       function drop() { list.push(make(rnd(-20, W + 20), rnd(-60, -20), 0, 0)); }
       // a burst from given points (in px), thrown up and out, then left to drift down
@@ -313,18 +321,65 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         start();
       }
-      function shape(p) {
-        var s = p.s;
+      // watercolour fill: darker at the base, lighter towards the tip
+      function wash(pal, len) {
+        var g = ctx.createLinearGradient(0, 0, 0, -len);
+        g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+        return g;
+      }
+      // one pointed bougainvillea petal, base at the origin, tip pointing up
+      function petalPath(len, wid, bend) {
         ctx.beginPath();
-        if (p.leaf) {
-          ctx.moveTo(0, s * 0.55);
-          ctx.quadraticCurveTo(s * 0.42, 0, 0, -s * 0.6);
-          ctx.quadraticCurveTo(-s * 0.42, 0, 0, s * 0.55);
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(wid * 0.9 + bend, -len * 0.22, wid * 0.75 + bend, -len * 0.62, bend * 1.6, -len);
+        ctx.bezierCurveTo(-wid * 0.75 + bend, -len * 0.62, -wid * 0.9 + bend, -len * 0.22, 0, 0);
+      }
+      function vein(len, col) {
+        ctx.save(); ctx.globalAlpha *= 0.35;
+        ctx.beginPath(); ctx.moveTo(0, -len * 0.08); ctx.lineTo(0, -len * 0.82);
+        ctx.strokeStyle = col; ctx.lineWidth = 0.7; ctx.stroke(); ctx.restore();
+      }
+      function drawShape(p) {
+        var s = p.s;
+        if (p.kind === 'petal' || p.kind === 'curl') {
+          ctx.translate(0, s * 0.5);
+          petalPath(s, s * 0.42, p.kind === 'curl' ? s * 0.18 : 0);
+          ctx.fillStyle = wash(p.pal, s); ctx.fill();
+          vein(s, '#4a0a14');
+        } else if (p.kind === 'bloom') {
+          // a whole flower: five or six pointed petals round a cluster of cream stamens
+          var len = s * 0.55;
+          for (var i = 0; i < p.n; i++) {
+            ctx.save(); ctx.rotate(i * Math.PI * 2 / p.n + (i % 2) * 0.12);
+            petalPath(len * (i % 2 ? 0.92 : 1), len * 0.5, 0);
+            ctx.fillStyle = wash(p.pal, len); ctx.fill();
+            vein(len, '#4a0a14');
+            ctx.restore();
+          }
+          ctx.fillStyle = 'rgba(70, 10, 20, 0.35)';
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.1, 0, 6.28); ctx.fill();
+          ctx.fillStyle = '#f6ead2';
+          for (var d = 0; d < 5; d++) {
+            var an = d * 1.2566 + 0.3;
+            ctx.beginPath(); ctx.arc(Math.cos(an) * s * 0.075, Math.sin(an) * s * 0.075, Math.max(0.9, s * 0.03), 0, 6.28); ctx.fill();
+          }
+        } else if (p.kind === 'bud' || p.kind === 'halfbud') {
+          // a closed bud: two petals folded together, one side in shadow
+          ctx.translate(0, s * 0.45);
+          var open = p.kind === 'halfbud' ? s * 0.22 : 0;
+          ctx.save(); ctx.rotate(-0.08 - open / s);
+          petalPath(s, s * 0.3, 0); ctx.fillStyle = wash([p.pal[0], p.pal[0]], s); ctx.fill(); ctx.restore();
+          ctx.save(); ctx.rotate(0.1 + open / s);
+          petalPath(s * 0.94, s * 0.27, 0); ctx.fillStyle = wash(p.pal, s); ctx.fill(); ctx.restore();
+          // a scrap of green stem at the base
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, s * 0.22);
+          ctx.strokeStyle = '#5c6440'; ctx.lineWidth = 1.2; ctx.stroke();
         } else {
-          // papery bougainvillea bract: broad, heart-shaped, with a fine tip
-          ctx.moveTo(0, s * 0.5);
-          ctx.bezierCurveTo(s * 0.62, s * 0.32, s * 0.52, -s * 0.34, 0, -s * 0.52);
-          ctx.bezierCurveTo(-s * 0.52, -s * 0.34, -s * 0.62, s * 0.32, 0, s * 0.5);
+          // olive leaf with a pointed tip
+          ctx.translate(0, s * 0.5);
+          petalPath(s, s * 0.34, s * 0.05);
+          ctx.fillStyle = wash(['#55603a', '#8a9160'], s); ctx.fill();
+          vein(s, '#38401f');
         }
       }
       function draw(p) {
@@ -332,15 +387,9 @@ document.addEventListener('DOMContentLoaded', function () {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.r);
-        ctx.scale(Math.max(0.12, Math.abs(tilt)), 1);
+        ctx.scale(Math.max(p.kind === 'bloom' ? 0.45 : 0.12, Math.abs(tilt)), 1);
         ctx.globalAlpha = p.a * (tilt < 0 ? 0.82 : 0.95);
-        shape(p);
-        ctx.fillStyle = p.leaf ? '#6f7a4c' : p.col;
-        ctx.fill();
-        // a soft vein down the middle
-        ctx.globalAlpha *= 0.35;
-        ctx.beginPath(); ctx.moveTo(0, p.s * 0.42); ctx.lineTo(0, -p.s * 0.4);
-        ctx.strokeStyle = p.leaf ? '#4b5532' : '#5a0c18'; ctx.lineWidth = 0.7; ctx.stroke();
+        drawShape(p);
         ctx.restore();
       }
       function frame(ts) {

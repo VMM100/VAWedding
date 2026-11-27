@@ -760,10 +760,12 @@ body.is-inside .hero-pin-wrapper { display: none; }
   z-index: 60;
   display: none;
   align-items: center;
-  gap: 4px;
-  padding: 8px 14px 8px 10px;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0 2px 0 0; /* nudges the chevron to look centred */
   border: 1px solid var(--gold);
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(247, 240, 225, 0.92);
   color: var(--maroon);
   font: 600 13px/1 'Cinzel', serif;

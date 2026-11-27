@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500;1,600&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.css">
   <link rel="preload" as="image" href="../images/event-arch.webp" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=20261104j">
+  <link rel="stylesheet" href="style.css?v=20261128a">
 </head>
 <body>
 
@@ -48,8 +48,10 @@
           </div>
         </div>
 
-        <div class="scroll-cue">
-          <span class="eyebrow">Scroll</span>
+        <button type="button" class="hero-open" id="heroOpen" aria-label="Open the invitation"></button>
+
+        <div class="scroll-cue" id="heroCue">
+          <span class="eyebrow">Tap the window to open</span>
           <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
             <path d="M1 1 L8 8 L15 1" fill="none" stroke="var(--maroon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -218,6 +220,10 @@
   </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.js"></script>
-  <script src="script.js?v=20261105a"></script>
+  <canvas class="petals" id="petals" aria-hidden="true"></canvas>
+  <button type="button" class="back-to-cover" id="backToCover" aria-label="Back to the cover">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <script src="script.js?v=20261128a"></script>
 </body>
 </html>

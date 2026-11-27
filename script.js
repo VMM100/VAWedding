@@ -292,7 +292,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var PAL = [['#5e0d1a', '#9b2636'], ['#6e1220', '#a8303f'], ['#7f1c2c', '#c04a5a'], ['#8f2438', '#c85a68'],
                  ['#9b2a3e', '#d26a77'], ['#b9505c', '#e9a3a9'], ['#cf7a82', '#f4cfcd']];
       // the kinds of things that fall, as on the window: loose petals, whole blooms, buds, leaves
-      var KINDS = [['petal', 46], ['curl', 12], ['bud', 14], ['leaf', 10], ['halfbud', 4]];
+      var KINDS = [['petal', 46], ['curl', 12], ['bud', 14], ['leaf', 3], ['halfbud', 4]];
       var KTOT = 0; for (var q = 0; q < KINDS.length; q++) KTOT += KINDS[q][1];
       function pickKind() { var r = Math.random() * KTOT; for (var i = 0; i < KINDS.length; i++) { r -= KINDS[i][1]; if (r < 0) return KINDS[i][0]; } return 'petal'; }
       function size() {

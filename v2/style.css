@@ -779,3 +779,11 @@ body.is-inside .hero-pin-wrapper { display: none; }
 body.is-inside .back-to-cover { display: inline-flex; }
 .back-to-cover:hover { background: var(--maroon); color: var(--paper); }
 .back-to-cover:focus-visible { outline: 2px solid var(--maroon); outline-offset: 3px; }
+
+/* the cover doesn't scroll, so the cue breathes in place instead of bouncing downwards */
+@keyframes cue-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.scroll-cue { animation: cue-breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }

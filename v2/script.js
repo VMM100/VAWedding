@@ -466,7 +466,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var ar = document.querySelector('.hero-arch').getBoundingClientRect();
     var at = function (fx, fy) { return [ar.left + ar.width * fx, ar.top + ar.height * fy]; };
     if (petals) petals.burst([at(0.25, 0.24), at(0.14, 0.4), at(0.7, 0.74), at(0.5, 0.5)], W_BURST());
-    if (cueEl) cueEl.style.opacity = '0';
+    if (cueEl) cueEl.style.visibility = 'hidden';
     archEl.style.transformOrigin = '50% 54%';
     var fly = archEl.animate([
       { transform: 'scale(1)', opacity: 1 },
@@ -477,7 +477,7 @@ document.addEventListener('DOMContentLoaded', function () {
       showInside();
       fly.cancel();
       archEl.style.transformOrigin = '';
-      if (cueEl) cueEl.style.opacity = '';
+      if (cueEl) cueEl.style.visibility = '';
       heroBusy = false;
       var page = document.querySelector('.palace-page');
       if (page.animate) {
